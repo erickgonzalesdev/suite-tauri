@@ -2,6 +2,7 @@
 /dist
 /target
 /data
+/storage/data
 /src-tauri/target
 .DS_Store
 *.log

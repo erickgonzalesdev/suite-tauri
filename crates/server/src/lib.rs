@@ -1,10 +1,13 @@
 use axum::extract::{Path, State};
 use axum::http::{header, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::Value;
 use suite_core::license::{self, Status as LicenseStatus};
-use suite_core::notes::{Draft, Store};
+use suite_core::sites::{Draft, Site};
+use suite_core::workshop::{self, Workshop};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -14,7 +17,7 @@ use tower_http::cors::{Any, CorsLayer};
 #[derive(Clone)]
 pub struct AppState {
     pub license: LicenseStatus,
-    pub store: Arc<Store>,
+    pub workshop: Arc<Workshop>,
     pub dist: PathBuf,
 }
 
@@ -22,11 +25,18 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/up", get(health))
         .route("/api/license", get(license_status))
-        .route("/api/notes", get(list_notes).post(create_note))
-        .route(
-            "/api/notes/:id",
-            get(show_note).put(update_note).delete(delete_note),
-        )
+        .route("/api/lessorg", get(outline))
+        .route("/api/lessorg/nodes/:id", get(heading).put(save_heading))
+        .route("/api/lessorg/nodes", post(create_heading))
+        .route("/api/sites", get(list_sites).post(create_site))
+        .route("/api/sites/:id", get(show_site).put(save_site))
+        .route("/preview/:id", get(preview_home))
+        .route("/preview/:id/", get(preview_home))
+        .route("/preview/:id/:page", get(preview_page))
+        .route("/preview/:id/:page/", get(preview_page))
+        .route("/api/songs", get(list_songs).post(create_song))
+        .route("/api/songs/:id", get(show_song).put(save_song))
+        .route("/api/trainer/progress", get(read_progress).put(save_progress))
         .fallback(spa)
         .layer(
             CorsLayer::new()
@@ -82,6 +92,7 @@ fn content_type(path: &FsPath) -> &'static str {
         Some("json") => "application/json",
         Some("png") => "image/png",
         Some("svg") => "image/svg+xml",
+        Some("woff") => "font/woff",
         Some("woff2") => "font/woff2",
         _ => "application/octet-stream",
     }
@@ -89,14 +100,22 @@ fn content_type(path: &FsPath) -> &'static str {
 
 pub async fn serve(addr: SocketAddr, dist: PathBuf) -> std::io::Result<()> {
     let license = license::check().await;
-    let store = Store::open(Store::data_dir()).map_err(std::io::Error::other)?;
+    let data = workshop::data_dir("SUITE_DATA", suite_data());
+    let workshop = Workshop::open(data, workshop::org_seed().as_deref()).map_err(std::io::Error::other)?;
     let state = AppState {
         license,
-        store: Arc::new(store),
+        workshop: Arc::new(workshop),
         dist,
     };
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, router(state)).await
+}
+
+fn suite_data() -> PathBuf {
+    if let Ok(home) = std::env::var("HOME") {
+        return PathBuf::from(home).join(".local/share/suite");
+    }
+    PathBuf::from("data")
 }
 
 pub fn default_dist() -> PathBuf {
@@ -130,59 +149,211 @@ async fn license_status(State(state): State<Arc<AppState>>) -> Json<LicenseStatu
     Json(state.license.clone())
 }
 
-async fn list_notes(State(state): State<Arc<AppState>>) -> Response {
+#[derive(Deserialize)]
+struct HeadingWrite {
+    source: String,
+    #[serde(default)]
+    parent: String,
+}
+
+async fn outline(State(state): State<Arc<AppState>>) -> Response {
     if let Some(blocked) = blocked(&state) {
         return blocked;
     }
-    match state.store.list() {
-        Ok(notes) => Json(notes).into_response(),
+    match state.workshop.outline() {
+        Ok(outline) => Json(outline).into_response(),
         Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
     }
 }
 
-async fn create_note(State(state): State<Arc<AppState>>, Json(draft): Json<Draft>) -> Response {
+async fn heading(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
     if let Some(blocked) = blocked(&state) {
         return blocked;
     }
-    match state.store.create(&draft) {
-        Ok(note) => (StatusCode::CREATED, Json(note)).into_response(),
-        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
-    }
-}
-
-async fn show_note(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
-    if let Some(blocked) = blocked(&state) {
-        return blocked;
-    }
-    match state.store.get(&id) {
-        Ok(Some(note)) => Json(note).into_response(),
+    match state.workshop.heading(&id) {
+        Ok(Some((heading, _))) => Json(heading).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
+        Err(err) => (StatusCode::BAD_REQUEST, err).into_response(),
     }
 }
 
-async fn update_note(
+async fn save_heading(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
-    Json(draft): Json<Draft>,
+    Json(body): Json<HeadingWrite>,
 ) -> Response {
     if let Some(blocked) = blocked(&state) {
         return blocked;
     }
-    match state.store.update(&id, &draft) {
-        Ok(Some(note)) => Json(note).into_response(),
+    match state.workshop.org.update(&id, &body.source) {
+        Ok(()) => match state.workshop.heading(&id) {
+            Ok(Some((heading, _))) => Json(heading).into_response(),
+            _ => StatusCode::NOT_FOUND.into_response(),
+        },
+        Err(err) => (StatusCode::UNPROCESSABLE_ENTITY, err).into_response(),
+    }
+}
+
+async fn create_heading(State(state): State<Arc<AppState>>, Json(body): Json<HeadingWrite>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    let parent = if body.parent.is_empty() {
+        None
+    } else {
+        Some(body.parent.as_str())
+    };
+    match state.workshop.org.insert(parent, &body.source) {
+        Ok(id) => match state.workshop.heading(&id) {
+            Ok(Some((heading, _))) => (StatusCode::CREATED, Json(heading)).into_response(),
+            _ => StatusCode::CREATED.into_response(),
+        },
+        Err(err) => (StatusCode::UNPROCESSABLE_ENTITY, err).into_response(),
+    }
+}
+
+async fn list_sites(State(state): State<Arc<AppState>>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.sites.list() {
+        Ok(sites) => Json(sites).into_response(),
+        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
+    }
+}
+
+async fn create_site(State(state): State<Arc<AppState>>, Json(draft): Json<Draft>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.sites.create(&draft) {
+        Ok(site) => (StatusCode::CREATED, Json(site)).into_response(),
+        Err(err) => (StatusCode::UNPROCESSABLE_ENTITY, err).into_response(),
+    }
+}
+
+async fn show_site(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.sites.get(&id) {
+        Ok(Some(site)) => Json(site).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
     }
 }
 
-async fn delete_note(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
+async fn save_site(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(site): Json<Site>,
+) -> Response {
     if let Some(blocked) = blocked(&state) {
         return blocked;
     }
-    match state.store.delete(&id) {
-        Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+    match state.workshop.sites.save(&id, site) {
+        Ok(Some(site)) => Json(site).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(err) => (StatusCode::UNPROCESSABLE_ENTITY, err).into_response(),
+    }
+}
+
+async fn preview_home(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
+    preview(&state, &id, "")
+}
+
+async fn preview_page(
+    State(state): State<Arc<AppState>>,
+    Path((id, page)): Path<(String, String)>,
+) -> Response {
+    preview(&state, &id, page.trim_end_matches('/'))
+}
+
+fn preview(state: &AppState, id: &str, page: &str) -> Response {
+    if let Some(blocked) = blocked(state) {
+        return blocked;
+    }
+    match state.workshop.sites.preview(id, page) {
+        Ok(Some(html)) => ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], html).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
+    }
+}
+
+async fn list_songs(State(state): State<Arc<AppState>>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.songs.list() {
+        Ok(songs) => Json(songs).into_response(),
+        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
+    }
+}
+
+async fn create_song(State(state): State<Arc<AppState>>, Json(song): Json<Value>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    let name = song
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("untitled")
+        .to_ascii_lowercase()
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect::<String>();
+    let id = if name.trim_matches('-').is_empty() {
+        "untitled".to_string()
+    } else {
+        name.trim_matches('-').to_string()
+    };
+    match state.workshop.songs.save(&id, song) {
+        Ok(song) => (StatusCode::CREATED, Json(serde_json::json!({ "id": id, "song": song }))).into_response(),
+        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
+    }
+}
+
+async fn show_song(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.songs.get(&id) {
+        Ok(Some(song)) => Json(song).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
+    }
+}
+
+async fn save_song(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(song): Json<Value>,
+) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.songs.save(&id, song) {
+        Ok(song) => Json(song).into_response(),
+        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
+    }
+}
+
+async fn read_progress(State(state): State<Arc<AppState>>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.progress.read() {
+        Ok(value) => Json(value).into_response(),
+        Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
+    }
+}
+
+async fn save_progress(State(state): State<Arc<AppState>>, Json(value): Json<Value>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.progress.write(value) {
+        Ok(value) => Json(value).into_response(),
         Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()).into_response(),
     }
 }

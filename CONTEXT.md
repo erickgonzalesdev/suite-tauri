@@ -19,7 +19,7 @@ Based on [tauri2-svelte5-shadcn](https://github.com/alysonhower/tauri2-svelte5-s
 
 - Tauri 2 for the native desktop shell
 - Svelte 5 for the UI
-- shadcn-svelte components, adapted to the suite aesthetic
+- shadcn-svelte components, preset `buFzo9A`, Geist fonts, and Geist colors. No icons unless a control cannot be named in text.
 - Rust for core logic, local storage, and system integration
 - Embedded SQLite for local app data
 
@@ -56,7 +56,7 @@ The desktop shell prefers local. It can also open a remote instance the panel is
 
 ## Domains
 
-Initial and planned domains include the overlapping productivity tools (notes, wiki, contacts, documents) plus the creative suite (music/DAW, video, photo). Creative tools may keep native or WASM engines behind a Rust API; the UI remains Svelte.
+The first apps are lessorg, Northline, trainer, and grid-synth. The desktop suite is those apps. The Cloud OS panel is not part of the desktop window.
 
 ## What to avoid
 

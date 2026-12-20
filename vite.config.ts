@@ -17,6 +17,7 @@ export default defineConfig({
     proxy: {
       "/api": "http://127.0.0.1:8091",
       "/up": "http://127.0.0.1:8091",
+      "/preview": "http://127.0.0.1:8091",
     },
   },
 });

@@ -1,2 +1,6 @@
 pub mod license;
-pub mod notes;
+pub mod org;
+pub mod progress;
+pub mod sites;
+pub mod songs;
+pub mod workshop;
