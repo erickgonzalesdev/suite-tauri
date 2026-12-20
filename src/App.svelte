@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
   import { api, type License, type Note } from "./lib/api";
 
   type Crumb = { name: string; href?: string };
@@ -17,8 +21,6 @@
   let error = $state("");
   let missing = $state(false);
   let status = $state("");
-  let commandInput: HTMLInputElement | undefined = $state();
-  let titleInput: HTMLInputElement | undefined = $state();
   let pendingDelete = $state<Note | null>(null);
 
   const editing = $derived(path === "/notes/new" || path.endsWith("/edit"));
@@ -84,7 +86,7 @@
     document.title = `${crumbs.at(-1)?.name || "suite"} · suite`;
     if (editing) {
       await tick();
-      titleInput?.focus();
+      document.getElementById("title")?.focus();
     }
   }
 
@@ -119,7 +121,7 @@
   function openCommand() {
     commandOpen = true;
     command = "";
-    queueMicrotask(() => commandInput?.focus());
+    queueMicrotask(() => document.getElementById("command")?.focus());
   }
 
   async function runCommand(raw: string) {
@@ -199,18 +201,18 @@
   });
 </script>
 
-<a class="skip" href="#content">Skip to content</a>
-<header class="site">
-  <div class="wrap bar">
-    <a class="wordmark" href="/" aria-current={path === "/" ? "page" : undefined} onclick={(event) => go("/", event)}>suite</a>
+<a class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:bg-background focus:px-2 focus:py-1" href="#content">Skip to content</a>
+<header class="border-b">
+  <div class="mx-auto flex w-[min(46rem,calc(100%-2rem))] flex-wrap items-baseline gap-2 py-3">
+    <a class="font-semibold no-underline" href="/" aria-current={path === "/" ? "page" : undefined} onclick={(event) => go("/", event)}>suite</a>
     {#if crumbs.length}
-      <nav class="path" aria-label="Where you are">
+      <nav class="flex flex-wrap items-baseline gap-2" aria-label="Where you are">
         {#each crumbs as crumb}
-          <span class="sep" aria-hidden="true">/</span>
+          <span class="text-muted-foreground" aria-hidden="true">/</span>
           {#if crumb.href}
-            <a href={crumb.href} onclick={(event) => go(crumb.href!, event)}>{crumb.name}</a>
+            <a class="text-muted-foreground no-underline hover:text-foreground" href={crumb.href} onclick={(event) => go(crumb.href!, event)}>{crumb.name}</a>
           {:else}
-            <span aria-current="page">{crumb.name}</span>
+            <span class="font-semibold" aria-current="page">{crumb.name}</span>
           {/if}
         {/each}
       </nav>
@@ -218,108 +220,85 @@
   </div>
 </header>
 
-<main id="content" class="wrap">
+<main id="content" class="mx-auto w-[min(46rem,calc(100%-2rem))] pb-16">
   {#if license && !license.allowed}
-    <h1>License</h1>
-    <p class="lead">{license.detail}</p>
+    <h1 class="mt-8 mb-4 text-xl font-semibold">License</h1>
+    <p class="text-sm text-muted-foreground">{license.detail}</p>
   {:else if error}
-    <h1>Suite</h1>
-    <p class="empty">{error}</p>
+    <h1 class="mt-8 mb-4 text-xl font-semibold">Suite</h1>
+    <p class="text-muted-foreground">{error}</p>
   {:else if missing}
-    <h1>Not found</h1>
-    <p class="empty">That page is not in this suite.</p>
+    <h1 class="mt-8 mb-4 text-xl font-semibold">Not found</h1>
+    <p class="text-muted-foreground">That page is not in this suite.</p>
   {:else if path === "/"}
-    <h1>Suite</h1>
-    <p class="lead">Local tools. Notes stay in this machine's data directory.</p>
-    <ul class="index">
-      <li>
-        <a href="/notes" onclick={(event) => go("/notes", event)}>Notes</a>
-        <span class="meta">{notes.length} {notes.length === 1 ? "note" : "notes"}</span>
-      </li>
-    </ul>
+    <h1 class="mt-8 mb-2 text-xl font-semibold">Suite</h1>
+    <p class="mb-6 max-w-[66ch] text-sm text-muted-foreground">Local tools. Notes stay in this machine's data directory.</p>
+    <a class="block no-underline" href="/notes" onclick={(event) => go("/notes", event)}>
+      <span class="font-medium">Notes</span>
+      <span class="mt-1 block text-sm text-muted-foreground">{notes.length} {notes.length === 1 ? "note" : "notes"}</span>
+    </a>
   {:else if path === "/notes"}
-    <h1>Notes</h1>
-    <div class="row-actions">
-      <button type="button" onclick={() => go("/notes/new")}>New</button>
+    <div class="mt-8 mb-4 flex items-baseline justify-between gap-3">
+      <h1 class="text-xl font-semibold">Notes</h1>
+      <Button size="sm" onclick={() => go("/notes/new")}>New</Button>
     </div>
     {#if notes.length}
-      <table>
-        <thead><tr><th>Title</th><th>Updated</th></tr></thead>
-        <tbody>
+      <Table.Root>
+        <Table.Header>
+          <Table.Row>
+            <Table.Head>Title</Table.Head>
+            <Table.Head>Updated</Table.Head>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
           {#each notes as item, index}
-            <tr class={index === selected ? "selected" : undefined}>
-              <td><a href={`/notes/${item.id}`} onclick={(event) => go(`/notes/${item.id}`, event)}>{item.title}</a></td>
-              <td class="meta">{new Date(item.updated_at * 1000).toISOString().slice(0, 16).replace("T", " ")}</td>
-            </tr>
+            <Table.Row class={index === selected ? "bg-muted" : undefined}>
+              <Table.Cell><a href={`/notes/${item.id}`} onclick={(event) => go(`/notes/${item.id}`, event)}>{item.title}</a></Table.Cell>
+              <Table.Cell class="text-muted-foreground">{new Date(item.updated_at * 1000).toISOString().slice(0, 16).replace("T", " ")}</Table.Cell>
+            </Table.Row>
           {/each}
-        </tbody>
-      </table>
+        </Table.Body>
+      </Table.Root>
     {:else}
-      <p class="empty">No notes yet.</p>
+      <p class="text-muted-foreground">No notes yet.</p>
     {/if}
   {:else if editing}
-    <form class="sheet" onsubmit={(event) => { event.preventDefault(); void save(); }}>
-      <label class="sheet-label" for="title">Title</label>
-      <input id="title" class="sheet-title" bind:this={titleInput} bind:value={title} placeholder="Title" />
-      <label class="sheet-label" for="body">Note</label>
-      <textarea id="body" class="sheet-body" bind:value={body} placeholder="Write"></textarea>
-      <div class="row-actions">
-        <button class="primary" type="submit">Save</button>
+    <form class="mt-8 grid gap-3" onsubmit={(event) => { event.preventDefault(); void save(); }}>
+      <label class="sr-only" for="title">Title</label>
+      <Input id="title" bind:value={title} placeholder="Title" />
+      <label class="sr-only" for="body">Note</label>
+      <Textarea id="body" class="min-h-64 font-serif text-base" bind:value={body} placeholder="Write" />
+      <div>
+        <Button type="submit">Save</Button>
       </div>
     </form>
   {:else if note}
-    <article class="sheet">
-      <h1>{note.title}</h1>
-      <p class="meta">{new Date(note.updated_at * 1000).toISOString().slice(0, 16).replace("T", " ")}</p>
-      <div class="prose">{note.body}</div>
-      <div class="row-actions">
-        <button type="button" onclick={() => go(`/notes/${note!.id}/edit`)}>Edit</button>
-        <button type="button" onclick={() => void removeSelected()}>Delete</button>
+    <article class="mt-8">
+      <h1 class="text-xl font-semibold">{note.title}</h1>
+      <p class="mt-1 text-sm text-muted-foreground">{new Date(note.updated_at * 1000).toISOString().slice(0, 16).replace("T", " ")}</p>
+      <div class="mt-4 max-w-[66ch] font-serif text-lg leading-relaxed whitespace-pre-wrap">{note.body}</div>
+      <div class="mt-6 flex gap-2">
+        <Button variant="outline" onclick={() => go(`/notes/${note!.id}/edit`)}>Edit</Button>
+        <Button variant="outline" onclick={() => void removeSelected()}>Delete</Button>
       </div>
     </article>
   {/if}
 
   {#if pendingDelete}
-    <p class="help">Delete {pendingDelete.title}?</p>
-    <div class="row-actions">
-      <button type="button" onclick={() => void confirmDelete()}>Delete</button>
-      <button type="button" onclick={() => (pendingDelete = null)}>Cancel</button>
+    <p class="mt-6 text-sm">Delete {pendingDelete.title}?</p>
+    <div class="mt-2 flex gap-2">
+      <Button size="sm" onclick={() => void confirmDelete()}>Delete</Button>
+      <Button size="sm" variant="outline" onclick={() => (pendingDelete = null)}>Cancel</Button>
     </div>
   {/if}
   {#if help}
-    <p class="help">j k move · Enter open · n new · e edit · : command · Ctrl-S save · Esc close</p>
+    <p class="mt-6 text-sm text-muted-foreground">j k move · Enter open · n new · e edit · : command · Ctrl-S save · Esc close</p>
   {/if}
-  {#if status}<p class="meta">{status}</p>{/if}
+  {#if status}<p class="mt-4 text-sm text-muted-foreground">{status}</p>{/if}
   {#if commandOpen}
-    <form class="command" onsubmit={(event) => { event.preventDefault(); void runCommand(command); }}>
+    <form class="mt-6 flex items-center gap-2" onsubmit={(event) => { event.preventDefault(); void runCommand(command); }}>
       <span>:</span>
-      <input bind:this={commandInput} bind:value={command} aria-label="Command" />
+      <Input id="command" bind:value={command} aria-label="Command" />
     </form>
   {/if}
 </main>
-
-<style>
-  .sheet-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-  .prose {
-    max-width: 66ch;
-    margin-top: var(--space-4);
-    font-family: Georgia, "Times New Roman", Times, serif;
-    font-size: 1.1875rem;
-    line-height: 1.6;
-    white-space: pre-wrap;
-  }
-  .row-actions button {
-    padding-left: 0;
-  }
-  button.primary {
-    background: var(--accent);
-    color: var(--accent-fg);
-    padding: 6px 12px;
-  }
-</style>

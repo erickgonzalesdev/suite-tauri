@@ -1,6 +1,6 @@
 # suite-tauri
 
-**Desktop environment / software suite** — Rust + Tauri 2 + Svelte 5 rewrite.
+**Desktop environment / software suite** — Rust + Tauri 2 + Svelte 5 rewrite. The interface is built on [tauri2-svelte5-shadcn](https://github.com/alysonhower/tauri2-svelte5-shadcn), with shadcn-svelte components.
 
 The suite is a desktop application. It opens in its own window and keeps local data on this machine. Notes are the first domain. The same notes app can later run under the Cloud OS panel; the desktop window is the suite itself.
 
