@@ -16,10 +16,10 @@ pub fn run() {
     });
     wait_for(addr);
 
+    let url = window_url();
     tauri::Builder::default()
         .setup(move |app| {
-            let url = format!("http://{addr}");
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
+            WebviewWindowBuilder::new(app, "main", url.clone())
                 .title("suite")
                 .inner_size(960.0, 720.0)
                 .build()?;
@@ -27,6 +27,17 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running suite");
+}
+
+fn window_url() -> WebviewUrl {
+    let dev = SocketAddr::from(([127, 0, 0, 1], 5174));
+    if cfg!(debug_assertions) && TcpStream::connect_timeout(&dev, Duration::from_millis(150)).is_ok() {
+        WebviewUrl::External("http://127.0.0.1:5174".parse().unwrap())
+    } else {
+        // Debug builds rewrite the bundled app URL to the Vite dev server.
+        // When that server is not running, load the interface this process serves.
+        WebviewUrl::External("http://127.0.0.1:8091".parse().unwrap())
+    }
 }
 
 fn adopt_repo_root() {

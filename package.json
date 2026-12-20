@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
+    "desktop": "tauri dev",
     "serve": "cargo run -p suite-server",
     "test": "cargo test -p suite-core -p suite-server && npm run check",
     "tauri": "tauri"

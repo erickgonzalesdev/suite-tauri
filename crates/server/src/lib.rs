@@ -9,6 +9,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::path::Path as FsPath;
+use tower_http::cors::{Any, CorsLayer};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -27,6 +28,18 @@ pub fn router(state: AppState) -> Router {
             get(show_note).put(update_note).delete(delete_note),
         )
         .fallback(spa)
+        .layer(
+            CorsLayer::new()
+                .allow_origin([
+                    "http://tauri.localhost".parse().unwrap(),
+                    "https://tauri.localhost".parse().unwrap(),
+                    "tauri://localhost".parse().unwrap(),
+                    "http://127.0.0.1:5174".parse().unwrap(),
+                    "http://localhost:5174".parse().unwrap(),
+                ])
+                .allow_methods(Any)
+                .allow_headers(Any),
+        )
         .with_state(Arc::new(state))
 }
 

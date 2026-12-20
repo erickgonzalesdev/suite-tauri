@@ -35,6 +35,9 @@ impl Store {
         if let Ok(path) = std::env::var("SUITE_DATA") {
             return PathBuf::from(path);
         }
+        if let Ok(home) = std::env::var("HOME") {
+            return PathBuf::from(home).join(".local/share/suite");
+        }
         PathBuf::from("data")
     }
 

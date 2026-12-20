@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api, type License, type Note } from "./lib/api";
 
   type Crumb = { name: string; href?: string };
@@ -18,6 +18,8 @@
   let missing = $state(false);
   let status = $state("");
   let commandInput: HTMLInputElement | undefined = $state();
+  let titleInput: HTMLInputElement | undefined = $state();
+  let pendingDelete = $state<Note | null>(null);
 
   const editing = $derived(path === "/notes/new" || path.endsWith("/edit"));
   const crumbs = $derived(crumbsFor(path, note?.title));
@@ -80,6 +82,10 @@
       error = err instanceof Error ? err.message : "The suite did not answer.";
     }
     document.title = `${crumbs.at(-1)?.name || "suite"} · suite`;
+    if (editing) {
+      await tick();
+      titleInput?.focus();
+    }
   }
 
   async function save() {
@@ -100,8 +106,13 @@
   async function removeSelected() {
     const current = path.startsWith("/notes/") && path !== "/notes/new" ? note : notes[selected];
     if (!current) return;
-    if (!confirm(`Delete ${current.title}?`)) return;
-    await api.remove(current.id);
+    pendingDelete = current;
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    await api.remove(pendingDelete.id);
+    pendingDelete = null;
     go("/notes");
   }
 
@@ -135,6 +146,14 @@
     if (event.key === "Escape") {
       commandOpen = false;
       help = false;
+      pendingDelete = null;
+      return;
+    }
+    if (pendingDelete) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void confirmDelete();
+      }
       return;
     }
     if (commandOpen) return;
@@ -241,7 +260,7 @@
   {:else if editing}
     <form class="sheet" onsubmit={(event) => { event.preventDefault(); void save(); }}>
       <label class="sheet-label" for="title">Title</label>
-      <input id="title" class="sheet-title" bind:value={title} placeholder="Title" />
+      <input id="title" class="sheet-title" bind:this={titleInput} bind:value={title} placeholder="Title" />
       <label class="sheet-label" for="body">Note</label>
       <textarea id="body" class="sheet-body" bind:value={body} placeholder="Write"></textarea>
       <div class="row-actions">
@@ -260,6 +279,13 @@
     </article>
   {/if}
 
+  {#if pendingDelete}
+    <p class="help">Delete {pendingDelete.title}?</p>
+    <div class="row-actions">
+      <button type="button" onclick={() => void confirmDelete()}>Delete</button>
+      <button type="button" onclick={() => (pendingDelete = null)}>Cancel</button>
+    </div>
+  {/if}
   {#if help}
     <p class="help">j k move · Enter open · n new · e edit · : command · Ctrl-S save · Esc close</p>
   {/if}

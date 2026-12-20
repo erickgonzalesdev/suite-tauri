@@ -12,8 +12,13 @@ export type License = {
   detail: string;
 };
 
+function apiUrl(path: string): string {
+  const desktop = "__TAURI_INTERNALS__" in window;
+  return desktop ? `http://127.0.0.1:8091${path}` : path;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
+  const response = await fetch(apiUrl(path), init);
   if (!response.ok) throw new Error(String(response.status));
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
