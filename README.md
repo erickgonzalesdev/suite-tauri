@@ -18,6 +18,14 @@ HCI-first: keyboard-primary modal interaction and keyboard+mouse density, both c
 - Rust — core logic, local storage, system integration
 - Embedded SQLite for local app data
 
+## Licensing
+
+Fair Core License (FCL) enforced via [Keygen](https://keygen.sh/).
+
+- Production builds require a valid license key.
+- Development and local experimentation bypass licensing by default (environment flag or build feature) so you can test freely without managing keys.
+- The licensing path is fully wired and can be enabled or tested at any time.
+
 ## Desktop shell responsibilities
 
 - Local launcher for the same apps the panel manages
