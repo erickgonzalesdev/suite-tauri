@@ -22,6 +22,19 @@ Keyboard: `j` `k` move, Enter opens, `n` starts a note, `e` edits, `:` opens the
 npm test
 ```
 
+## NixOS
+
+The desktop suite is meant to be built and run on NixOS. The flake provides the Tauri libraries and the Rust and Node toolchains. If flakes are not enabled, pass `--extra-experimental-features "nix-command flakes"`:
+
+```
+nix develop
+npm install
+npm run build
+SUITE_DEV=1 cargo run -p suite-desktop
+```
+
+A release build enforces the license. `SUITE_DEV=1` keeps the check bypassed for this local test. Notes stay in `~/.local/share/suite`.
+
 ## License check
 
 Development builds bypass the license check. Set `SUITE_LICENSE_ENFORCE=1` to require `SUITE_LICENSE_KEY` and `KEYGEN_ACCOUNT_ID`. Release builds enforce the check unless `SUITE_DEV=1`.
