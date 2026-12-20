@@ -2,42 +2,36 @@
 
 **Desktop environment / software suite** — Rust + Tauri 2 + Svelte 5 rewrite.
 
-Based on the [tauri2-svelte5-shadcn](https://github.com/alysonhower/tauri2-svelte5-shadcn) boilerplate.
+The local shell launches the same kinds of tools the Cloud OS panel manages. Notes are the first local domain. The same interface runs in the browser during development and inside the Tauri window.
 
-## What this is
+## Run
 
-The local shell for a coherent software suite. It is the desktop counterpart to the Cloud OS panel. The same apps (notes, wiki, contacts, documents, creative tools, etc.) can run here locally or on a lesscloud instance managed by the panel.
+```
+npm install
+npm run build
+cargo run -p suite-server
+```
 
-HCI-first: keyboard-primary modal interaction and keyboard+mouse density, both complete. One interaction model, one visual language, shared data formats across domains.
+Open http://127.0.0.1:8091. Notes are stored in `data/suite.sqlite`, and each note is also written as Markdown under `data/notes`. Set `SUITE_DATA` to keep that directory elsewhere.
 
-## Stack
+```
+cargo run -p suite-server
+npm run dev
+```
 
-- [Tauri 2](https://tauri.app/) — native desktop shell
-- [Svelte 5](https://svelte.dev/) — UI (shared with the Cloud OS panel)
-- [shadcn-svelte](https://next.shadcn-svelte.com/) — components (adapted to the suite aesthetic)
-- Rust — core logic, local storage, system integration
-- Embedded SQLite for local app data
+Keyboard: `j` `k` move, Enter opens, `n` starts a note, `e` edits, `:` opens the command line (`notes`, `new`, `open`, `save`, `delete`, `help`), Ctrl-S saves. The same actions are available with the mouse.
 
-## Licensing
+```
+npm test
+```
 
-Fair Core License (FCL) enforced via [Keygen](https://keygen.sh/).
+## License check
 
-- Production builds require a valid license key.
-- Development and local experimentation bypass licensing by default (environment flag or build feature) so you can test freely without managing keys.
-- The licensing path is fully wired and can be enabled or tested at any time.
-
-## Desktop shell responsibilities
-
-- Local launcher for the same apps the panel manages
-- Prefer local backend (embedded or sidecar) by default; optionally open a remote instance
-- Native windowing, system integration, file dialogs
-- Dual interaction model (modal keyboard + direct mouse)
-- Path-as-address navigation where it fits; dense, inspectable data views
+Development builds bypass the license check. Set `SUITE_LICENSE_ENFORCE=1` to require `SUITE_LICENSE_KEY` and `KEYGEN_ACCOUNT_ID`. Release builds enforce the check unless `SUITE_DEV=1`.
 
 ## Related
 
-- Original vision: [software-suite](https://github.com/erickgonzalesdev/software-suite)
 - Cloud OS companion: [lesscloud-tauri](https://github.com/erickgonzalesdev/lesscloud-tauri)
-- Template: [tauri2-svelte5-shadcn](https://github.com/alysonhower/tauri2-svelte5-shadcn)
+- Original vision: [software-suite](https://github.com/erickgonzalesdev/software-suite)
 
-See `CONTEXT.md` for the full architectural and design context.
+See `CONTEXT.md` for the architectural and design context.
