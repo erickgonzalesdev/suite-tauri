@@ -23,6 +23,14 @@ Based on [tauri2-svelte5-shadcn](https://github.com/alysonhower/tauri2-svelte5-s
 - Rust for core logic, local storage, and system integration
 - Embedded SQLite for local app data
 
+## Licensing
+
+Fair Core License (FCL) enforced via Keygen.
+
+- Production and released builds check a license key against Keygen.
+- Development, local testing, and experimentation bypass the check by default (via an environment variable, compile-time feature flag, or explicit `--dev` mode). This lets you work without managing keys until you are ready.
+- The licensing integration is built in from the start so it can be enabled, tested, or switched on at any time without further architectural changes.
+
 ## Philosophy
 
 - HCI-first. Keyboard-primary modal interaction (Vim/Emacs tradition) and keyboard+mouse density (Xerox Cedar / Acme / Engelbart) are both complete. Neither is second-class.
