@@ -18,11 +18,11 @@ The system SHALL open a desktop window and serve the suite from a local backend.
 - **THEN** the suite says that page is not in this suite
 
 ### Requirement: A path is the page address
-The system SHALL treat the URL path as the current page. The bar SHALL show the brand, the path, numbered destinations, local status, and the clock. Client paths SHALL serve the app shell.
+The system SHALL treat the URL path as the current page. The top bar SHALL show the brand, numbered destinations, local status, and the clock. The status line SHALL show the current path. Client paths SHALL serve the app shell.
 
 #### Scenario: Open an app path
 - **WHEN** a person opens `/lessorg`
-- **THEN** the suite shows lessorg and the bar shows that path
+- **THEN** the suite shows lessorg and the status line shows that path
 
 ### Requirement: Normal-mode keys open shell modes
 In normal mode, and while the person is not typing in a field, `:` SHALL open the command line, `f` SHALL show hints, `?` SHALL show key help, and `Escape` SHALL return to normal mode.
