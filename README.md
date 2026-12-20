@@ -2,7 +2,7 @@
 
 **Desktop environment / software suite** — Rust + Tauri 2 + Svelte 5 rewrite. The interface is built on [tauri2-svelte5-shadcn](https://github.com/alysonhower/tauri2-svelte5-shadcn), with shadcn-svelte components.
 
-The suite is a desktop application. It opens in its own window and keeps local data on this machine. It is the desktop version of the Cloud OS apps, without the panel: lessorg, Northline, trainer, and grid-synth. The interface is plain shadcn-svelte, preset `buFzo9A`, in Geist type and Geist colors.
+The suite is a desktop application. It opens in its own window and keeps local data on this machine. It is the desktop version of the Cloud OS apps, without the panel: lessorg, Northline, trainer, and grid-synth. The interface is plain shadcn-svelte, preset `buFzo9A`, in Geist type and Geist colors. The dwm bar is the only menu. `:` opens the command menu, `f` shows hints, and each app keeps its own vim keys.
 
 ## Run
 

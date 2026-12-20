@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{header, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -30,6 +30,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/lessorg/nodes", post(create_heading))
         .route("/api/sites", get(list_sites).post(create_site))
         .route("/api/sites/:id", get(show_site).put(save_site))
+        .route("/api/sites/:id/files", get(site_files))
+        .route("/api/sites/:id/file", get(site_file).put(save_site_file))
         .route("/preview/:id", get(preview_home))
         .route("/preview/:id/", get(preview_home))
         .route("/preview/:id/:page", get(preview_page))
@@ -252,6 +254,57 @@ async fn save_site(
         return blocked;
     }
     match state.workshop.sites.save(&id, site) {
+        Ok(Some(site)) => Json(site).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(err) => (StatusCode::UNPROCESSABLE_ENTITY, err).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct FileQuery {
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct FileWrite {
+    path: String,
+    body: String,
+}
+
+async fn site_files(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.sites.files(&id) {
+        Ok(files) => Json(files).into_response(),
+        Err(err) => (StatusCode::NOT_FOUND, err).into_response(),
+    }
+}
+
+async fn site_file(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Query(query): Query<FileQuery>,
+) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.sites.read_file(&id, &query.path) {
+        Ok(Some(body)) => Json(serde_json::json!({ "path": query.path, "body": body })).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(err) => (StatusCode::BAD_REQUEST, err).into_response(),
+    }
+}
+
+async fn save_site_file(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<FileWrite>,
+) -> Response {
+    if let Some(blocked) = blocked(&state) {
+        return blocked;
+    }
+    match state.workshop.sites.write_file(&id, &body.path, &body.body) {
         Ok(Some(site)) => Json(site).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(err) => (StatusCode::UNPROCESSABLE_ENTITY, err).into_response(),
