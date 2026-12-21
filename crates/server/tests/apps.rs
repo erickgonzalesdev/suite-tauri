@@ -20,49 +20,52 @@ fn state(dir: &std::path::Path, app: &str) -> AppState {
     }
 }
 
+async fn get(app_state: AppState, uri: &str) -> (StatusCode, String) {
+    let response = suite_server::router(app_state)
+        .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+    (status, String::from_utf8_lossy(&bytes).into_owned())
+}
+
 #[tokio::test]
-async fn one_app_serves_itself_and_rejects_another_api() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("index.html"), "<html>grid-synth</html>").unwrap();
-    let data = tempfile::tempdir().unwrap();
-    let mut app_state = state(data.path(), "grid-synth");
-    app_state.dist = dir.path().to_path_buf();
+async fn each_app_serves_itself_and_rejects_another_api() {
+    let cases = [
+        ("lessorg", "/lessorg", "/api/lessorg", "/api/songs/current"),
+        ("website-builder", "/website-builder", "/api/sites", "/api/lessorg"),
+        ("trainer", "/trainer", "/api/trainer/progress", "/api/sites"),
+        ("grid-synth", "/grid-synth", "/api/songs/current", "/api/trainer/progress"),
+    ];
+    for (app, page, own_api, other_api) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("index.html"), format!("<html>{app}</html>")).unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let mut app_state = state(data.path(), app);
+        app_state.dist = dir.path().to_path_buf();
 
-    let page = suite_server::router(app_state.clone())
-        .oneshot(Request::builder().uri("/grid-synth").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
-    assert_eq!(page.status(), StatusCode::OK);
-    let bytes = axum::body::to_bytes(page.into_body(), 1024).await.unwrap();
-    assert!(String::from_utf8_lossy(&bytes).contains("grid-synth"));
+        let (status, body) = get(app_state.clone(), page).await;
+        assert_eq!(status, StatusCode::OK, "{app} page");
+        assert!(body.contains(app), "{app} page body");
 
-    let song = suite_server::router(app_state.clone())
-        .oneshot(Request::builder().uri("/api/songs/current").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
-    assert_eq!(song.status(), StatusCode::OK);
+        let (status, _) = get(app_state.clone(), own_api).await;
+        assert_eq!(status, StatusCode::OK, "{app} own api {own_api}");
 
-    let other = suite_server::router(app_state)
-        .oneshot(Request::builder().uri("/api/lessorg").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
-    assert_eq!(other.status(), StatusCode::NOT_FOUND);
-    let bytes = axum::body::to_bytes(other.into_body(), 1024).await.unwrap();
-    assert!(String::from_utf8_lossy(&bytes).contains("not in this app"));
+        let (status, body) = get(app_state, other_api).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{app} other api {other_api}");
+        assert!(body.contains("not in this app"), "{app} rejection");
+    }
 }
 
 #[tokio::test]
 async fn client_routes_serve_the_app_shell() {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("index.html"), "<html>suite</html>").unwrap();
+    std::fs::write(dir.path().join("index.html"), "<html>lessorg</html>").unwrap();
     let data = tempfile::tempdir().unwrap();
     let mut app_state = state(data.path(), "lessorg");
     app_state.dist = dir.path().to_path_buf();
-    let page = suite_server::router(app_state)
-        .oneshot(Request::builder().uri("/lessorg").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
-    assert_eq!(page.status(), StatusCode::OK);
-    let bytes = axum::body::to_bytes(page.into_body(), 1024).await.unwrap();
-    assert!(String::from_utf8_lossy(&bytes).contains("suite"));
+    let (status, body) = get(app_state, "/lessorg").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("lessorg"));
 }

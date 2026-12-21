@@ -1,0 +1,16 @@
+[package]
+name = "grid-synth-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "grid_synth_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+suite-desktop = { path = "../../crates/desktop" }
+tauri = { version = "2", features = [] }

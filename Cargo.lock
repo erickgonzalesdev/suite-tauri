@@ -1211,6 +1211,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "grid-synth-desktop"
+version = "0.1.0"
+dependencies = [
+ "suite-desktop",
+ "tauri",
+ "tauri-build",
+]
+
+[[package]]
 name = "gtk"
 version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1679,6 +1688,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lessorg-desktop"
+version = "0.1.0"
+dependencies = [
+ "suite-desktop",
+ "tauri",
+ "tauri-build",
+]
+
+[[package]]
 name = "libappindicator"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1909,6 +1927,15 @@ name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
+
+[[package]]
+name = "northline-desktop"
+version = "0.1.0"
+dependencies = [
+ "suite-desktop",
+ "tauri",
+ "tauri-build",
+]
 
 [[package]]
 name = "num-conv"
@@ -3060,7 +3087,6 @@ dependencies = [
  "suite-core",
  "suite-server",
  "tauri",
- "tauri-build",
  "tokio",
 ]
 
@@ -3694,6 +3720,15 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
+name = "trainer-desktop"
+version = "0.1.0"
+dependencies = [
+ "suite-desktop",
+ "tauri",
+ "tauri-build",
+]
 
 [[package]]
 name = "tray-icon"

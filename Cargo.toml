@@ -1,5 +1,13 @@
 [workspace]
-members = ["crates/core", "crates/server", "src-tauri"]
+members = [
+  "crates/core",
+  "crates/server",
+  "crates/desktop",
+  "lessorg/src-tauri",
+  "northline/src-tauri",
+  "trainer/src-tauri",
+  "grid-synth/src-tauri",
+]
 resolver = "2"
 
 [workspace.package]

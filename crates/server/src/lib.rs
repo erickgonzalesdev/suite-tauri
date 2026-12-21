@@ -55,6 +55,12 @@ pub fn router(state: AppState) -> Router {
                     "http://tauri.localhost".parse().unwrap(),
                     "https://tauri.localhost".parse().unwrap(),
                     "tauri://localhost".parse().unwrap(),
+                    "http://127.0.0.1:5171".parse().unwrap(),
+                    "http://localhost:5171".parse().unwrap(),
+                    "http://127.0.0.1:5172".parse().unwrap(),
+                    "http://localhost:5172".parse().unwrap(),
+                    "http://127.0.0.1:5173".parse().unwrap(),
+                    "http://localhost:5173".parse().unwrap(),
                     "http://127.0.0.1:5174".parse().unwrap(),
                     "http://localhost:5174".parse().unwrap(),
                 ])

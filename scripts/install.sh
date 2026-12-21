@@ -12,34 +12,35 @@ fi
 
 apps=()
 case "$choice" in
-  all|suite) apps=(lessorg website-builder trainer grid-synth) ;;
-  northline|website-builder) apps=(website-builder) ;;
-  lessorg|trainer|grid-synth) apps=("$choice") ;;
+  all|suite) apps=(lessorg northline trainer grid-synth) ;;
+  lessorg|northline|trainer|grid-synth) apps=("$choice") ;;
+  website-builder) apps=(northline) ;;
   *)
     echo "unknown app $choice" >&2
     exit 2
     ;;
 esac
 
-bin="$root/target/debug/suite-desktop"
-if [[ ! -x "$bin" ]]; then
-  bin="$root/target/release/suite-desktop"
-fi
-if [[ ! -x "$bin" ]]; then
-  echo "build the desktop app first: cargo build -p suite-desktop" >&2
-  exit 1
-fi
-
 mkdir -p "$prefix/bin" "$prefix/share/applications"
-for id in "${apps[@]}"; do
-  name="$id"
-  if [[ "$id" == "website-builder" ]]; then
-    name="northline"
+for name in "${apps[@]}"; do
+  bin="$root/target/debug/${name}-desktop"
+  if [[ ! -x "$bin" ]]; then
+    bin="$root/target/release/${name}-desktop"
+  fi
+  if [[ ! -x "$bin" ]]; then
+    echo "build the app first: (cd $name && npm run build && cargo build -p ${name}-desktop)" >&2
+    exit 1
+  fi
+  dist="$root/$name/dist"
+  if [[ ! -f "$dist/index.html" ]]; then
+    echo "build the interface first: (cd $name && npm run build)" >&2
+    exit 1
   fi
   cat > "$prefix/bin/$name" <<EOF
 #!/usr/bin/env bash
-cd "$root"
-exec "$bin" --app "$id" "\$@"
+cd "$root/$name"
+export SUITE_DIST="$dist"
+exec "$bin" "\$@"
 EOF
   chmod +x "$prefix/bin/$name"
   cat > "$prefix/share/applications/$name.desktop" <<EOF
