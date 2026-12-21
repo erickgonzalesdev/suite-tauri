@@ -8,27 +8,53 @@
   import { api, type License } from "./lib/api";
   import type { Command } from "./lib/keys";
 
-  const tags = [
-    { key: "1", name: "suite", href: "/" },
-    { key: "2", name: "lessorg", href: "/lessorg" },
-    { key: "3", name: "northline", href: "/website-builder" },
-    { key: "4", name: "trainer", href: "/trainer" },
-    { key: "5", name: "grid-synth", href: "/grid-synth" },
-  ];
+  const roots: Record<string, string> = {
+    lessorg: "/lessorg",
+    "website-builder": "/website-builder",
+    trainer: "/trainer",
+    "grid-synth": "/grid-synth",
+  };
 
   let path = $state(location.pathname);
   let license = $state<License | null>(null);
   let error = $state("");
+  let appId = $state("");
 
-  const commands: Command[] = [
-    { name: "suite", desc: "Suite home", aliases: ["home"] },
-    { name: "lessorg", desc: "Open lessorg" },
-    { name: "northline", desc: "Open Northline", aliases: ["website-builder"] },
-    { name: "trainer", desc: "Open trainer" },
-    { name: "grid-synth", desc: "Open grid-synth" },
-    { name: "theme", desc: ":theme light|dark|system" },
-    { name: "help", desc: "Key help" },
-  ];
+  const brand = $derived(appId === "website-builder" ? "Northline" : appId || "app");
+  const tags = $derived.by(() => {
+    if (appId === "grid-synth") {
+      return [
+        { key: "1", name: "pattern", href: "/grid-synth" },
+        { key: "2", name: "instrument", href: "/grid-synth/instrument" },
+        { key: "3", name: "order", href: "/grid-synth/order" },
+        { key: "4", name: "songs", href: "/grid-synth/songs" },
+      ];
+    }
+    if (appId === "lessorg") {
+      return [
+        { key: "1", name: "outline", href: "/lessorg" },
+        { key: "2", name: "tags", href: "/lessorg/tags" },
+      ];
+    }
+    if (appId === "website-builder") return [{ key: "1", name: "sites", href: "/website-builder" }];
+    if (appId === "trainer") return [{ key: "1", name: "trainer", href: "/trainer" }];
+    return [];
+  });
+  const commands = $derived.by((): Command[] => {
+    const list: Command[] = [
+      { name: "theme", desc: ":theme light|dark|system" },
+      { name: "help", desc: "Key help" },
+    ];
+    if (appId === "grid-synth") {
+      list.unshift(
+        { name: "pattern", desc: "Pattern" },
+        { name: "instrument", desc: "Instrument" },
+        { name: "order", desc: "Order" },
+        { name: "songs", desc: "Songs" },
+      );
+    }
+    return list;
+  });
 
   function go(href: string, event?: MouseEvent) {
     if (event) {
@@ -37,22 +63,13 @@
     }
     history.pushState({}, "", href);
     path = href;
-    document.title = `${path === "/" ? "suite" : path.split("/")[1]} · suite`;
+    document.title = `${brand} · ${path}`;
   }
 
   function run(raw: string): string | void {
     const [cmd, arg] = raw.split(/\s+/, 2);
-    const routes: Record<string, string> = {
-      suite: "/",
-      home: "/",
-      lessorg: "/lessorg",
-      northline: "/website-builder",
-      "website-builder": "/website-builder",
-      trainer: "/trainer",
-      "grid-synth": "/grid-synth",
-    };
-    if (routes[cmd]) {
-      go(routes[cmd]);
+    if (appId === "grid-synth" && (cmd === "pattern" || cmd === "songs" || cmd === "instrument" || cmd === "order")) {
+      go(cmd === "pattern" ? "/grid-synth" : `/grid-synth/${cmd}`);
       return;
     }
     if (cmd === "theme" && (arg === "light" || arg === "dark" || arg === "system")) {
@@ -65,14 +82,25 @@
     return `unknown ${cmd}`;
   }
 
+  function belongs(current: string) {
+    const root = roots[appId];
+    return Boolean(root) && (current === root || current.startsWith(`${root}/`));
+  }
+
   async function load() {
     error = "";
     try {
       license = await api.license();
+      const host = await api.host();
+      appId = host.id;
+      if (path === "/" && roots[appId]) {
+        history.replaceState({}, "", roots[appId]);
+        path = roots[appId];
+      }
     } catch (err) {
-      error = err instanceof Error ? err.message : "The suite did not answer.";
+      error = err instanceof Error ? err.message : "The app did not answer.";
     }
-    document.title = `${path === "/" ? "suite" : path.split("/")[1]} · suite`;
+    document.title = brand;
   }
 
   onMount(() => {
@@ -88,29 +116,23 @@
   });
 </script>
 
-<Shell brand="suite" {path} {tags} status="local" {commands} {go} {run}>
+<Shell {brand} {path} {tags} status="local" {commands} {go} {run}>
   {#if license && !license.allowed}
     <h1 class="mt-4 text-xl font-semibold">License</h1>
     <p class="text-sm text-muted-foreground">{license.detail}</p>
   {:else if error}
-    <h1 class="mt-4 text-xl font-semibold">Suite</h1>
+    <h1 class="mt-4 text-xl font-semibold">{brand}</h1>
     <p class="text-muted-foreground">{error}</p>
-  {:else if path.startsWith("/lessorg")}
+  {:else if appId === "lessorg" && belongs(path)}
     <Lessorg {path} {go} />
-  {:else if path.startsWith("/website-builder")}
+  {:else if appId === "website-builder" && belongs(path)}
     <Northline {path} {go} />
-  {:else if path.startsWith("/trainer")}
+  {:else if appId === "trainer" && belongs(path)}
     <Trainer />
-  {:else if path.startsWith("/grid-synth")}
+  {:else if appId === "grid-synth" && belongs(path)}
     <GridSynth {path} {go} />
-  {:else if path === "/"}
-    <h1 class="mt-2 mb-3 text-xl font-semibold">Suite</h1>
-    <button class="nav-row" data-nav type="button" onclick={() => go("/lessorg")}><span>lessorg</span><span class="text-muted-foreground">Org outline</span></button>
-    <button class="nav-row" data-nav type="button" onclick={() => go("/website-builder")}><span>Northline</span><span class="text-muted-foreground">Sites, source, preview</span></button>
-    <button class="nav-row" data-nav type="button" onclick={() => go("/trainer")}><span>trainer</span><span class="text-muted-foreground">Editor drills</span></button>
-    <button class="nav-row" data-nav type="button" onclick={() => go("/grid-synth")}><span>grid-synth</span><span class="text-muted-foreground">Pattern tracker</span></button>
-  {:else}
+  {:else if appId}
     <h1 class="mt-4 text-xl font-semibold">Not found</h1>
-    <p class="text-muted-foreground">That page is not in this suite.</p>
+    <p class="text-muted-foreground">That page is not in this app.</p>
   {/if}
 </Shell>

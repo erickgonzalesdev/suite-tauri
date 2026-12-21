@@ -5,38 +5,45 @@ use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
     adopt_repo_root();
-    let addr = bind_addr();
+    let Some(app_id) = suite_core::apps::requested_app() else {
+        eprintln!("usage: suite-desktop --app lessorg|northline|trainer|grid-synth");
+        std::process::exit(2);
+    };
+    let spec = suite_core::apps::find(&app_id).expect("app");
+    let addr = bind_addr(&app_id);
+    let served = app_id.clone();
     std::thread::spawn(move || {
         let runtime = tokio::runtime::Runtime::new().expect("runtime");
         runtime.block_on(async move {
-            if let Err(err) = serve(addr, default_dist()).await {
+            if let Err(err) = serve(addr, default_dist(), served).await {
                 eprintln!("{err}");
             }
         });
     });
     wait_for(addr);
 
-    let url = window_url();
+    let title = spec.name.to_string();
+    let url = window_url(addr, spec.path);
     tauri::Builder::default()
         .setup(move |app| {
             WebviewWindowBuilder::new(app, "main", url.clone())
-                .title("suite")
+                .title(&title)
                 .inner_size(960.0, 720.0)
                 .build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running suite");
+        .expect("error while running the app");
 }
 
-fn window_url() -> WebviewUrl {
+fn window_url(addr: SocketAddr, path: &str) -> WebviewUrl {
     let dev = SocketAddr::from(([127, 0, 0, 1], 5174));
     if cfg!(debug_assertions) && TcpStream::connect_timeout(&dev, Duration::from_millis(150)).is_ok() {
-        WebviewUrl::External("http://127.0.0.1:5174".parse().unwrap())
+        WebviewUrl::External(format!("http://127.0.0.1:5174{path}").parse().unwrap())
     } else {
         // Debug builds rewrite the bundled app URL to the Vite dev server.
         // When that server is not running, load the interface this process serves.
-        WebviewUrl::External("http://127.0.0.1:8091".parse().unwrap())
+        WebviewUrl::External(format!("http://{addr}{path}").parse().unwrap())
     }
 }
 

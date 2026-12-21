@@ -6,8 +6,8 @@ export type License = {
 };
 
 function apiUrl(path: string): string {
-  const desktop = "__TAURI_INTERNALS__" in window;
-  return desktop ? `http://127.0.0.1:8091${path}` : path;
+  if (location.protocol === "http:" || location.protocol === "https:") return path;
+  return `http://127.0.0.1:8091${path}`;
 }
 
 export const api = {
@@ -15,5 +15,10 @@ export const api = {
     const response = await fetch(apiUrl("/api/license"));
     if (!response.ok) throw new Error(String(response.status));
     return response.json() as Promise<License>;
+  },
+  host: async () => {
+    const response = await fetch(apiUrl("/api/host"));
+    if (!response.ok) throw new Error(String(response.status));
+    return response.json() as Promise<{ kind: string; id: string; path: string }>;
   },
 };

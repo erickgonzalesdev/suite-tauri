@@ -19,27 +19,36 @@ pub struct AppState {
     pub license: LicenseStatus,
     pub workshop: Arc<Workshop>,
     pub dist: PathBuf,
+    pub app: String,
 }
 
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let app = state.app.clone();
+    let router = Router::new()
         .route("/up", get(health))
         .route("/api/license", get(license_status))
-        .route("/api/lessorg", get(outline))
-        .route("/api/lessorg/nodes/:id", get(heading).put(save_heading))
-        .route("/api/lessorg/nodes", post(create_heading))
-        .route("/api/sites", get(list_sites).post(create_site))
-        .route("/api/sites/:id", get(show_site).put(save_site))
-        .route("/api/sites/:id/files", get(site_files))
-        .route("/api/sites/:id/file", get(site_file).put(save_site_file))
-        .route("/preview/:id", get(preview_home))
-        .route("/preview/:id/", get(preview_home))
-        .route("/preview/:id/:page", get(preview_page))
-        .route("/preview/:id/:page/", get(preview_page))
-        .route("/api/songs", get(list_songs).post(create_song))
-        .route("/api/songs/:id", get(show_song).put(save_song))
-        .route("/api/trainer/progress", get(read_progress).put(save_progress))
-        .fallback(spa)
+        .route("/api/host", get(host_kind));
+    let router = match app.as_str() {
+        "lessorg" => router
+            .route("/api/lessorg", get(outline))
+            .route("/api/lessorg/nodes/:id", get(heading).put(save_heading))
+            .route("/api/lessorg/nodes", post(create_heading)),
+        "website-builder" => router
+            .route("/api/sites", get(list_sites).post(create_site))
+            .route("/api/sites/:id", get(show_site).put(save_site))
+            .route("/api/sites/:id/files", get(site_files))
+            .route("/api/sites/:id/file", get(site_file).put(save_site_file))
+            .route("/preview/:id", get(preview_home))
+            .route("/preview/:id/", get(preview_home))
+            .route("/preview/:id/:page", get(preview_page))
+            .route("/preview/:id/:page/", get(preview_page)),
+        "trainer" => router.route("/api/trainer/progress", get(read_progress).put(save_progress)),
+        "grid-synth" => router
+            .route("/api/songs", get(list_songs).post(create_song))
+            .route("/api/songs/:id", get(show_song).put(save_song)),
+        _ => router,
+    };
+    router.fallback(spa)
         .layer(
             CorsLayer::new()
                 .allow_origin([
@@ -56,6 +65,9 @@ pub fn router(state: AppState) -> Router {
 }
 
 async fn spa(State(state): State<Arc<AppState>>, uri: Uri) -> Response {
+    if uri.path().starts_with("/api/") {
+        return (StatusCode::NOT_FOUND, "That API is not in this app.").into_response();
+    }
     let requested = uri.path().trim_start_matches('/');
     if safe_asset(requested) {
         let file = state.dist.join(requested);
@@ -100,24 +112,23 @@ fn content_type(path: &FsPath) -> &'static str {
     }
 }
 
-pub async fn serve(addr: SocketAddr, dist: PathBuf) -> std::io::Result<()> {
+pub async fn serve(addr: SocketAddr, dist: PathBuf, app: String) -> std::io::Result<()> {
     let license = license::check().await;
-    let data = workshop::data_dir("SUITE_DATA", suite_data());
-    let workshop = Workshop::open(data, workshop::org_seed().as_deref()).map_err(std::io::Error::other)?;
+    let data = suite_core::apps::prepare_data(&app)?;
+    let seed = if app == "lessorg" {
+        workshop::org_seed()
+    } else {
+        None
+    };
+    let workshop = Workshop::open(data, seed.as_deref()).map_err(std::io::Error::other)?;
     let state = AppState {
         license,
         workshop: Arc::new(workshop),
         dist,
+        app,
     };
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, router(state)).await
-}
-
-fn suite_data() -> PathBuf {
-    if let Ok(home) = std::env::var("HOME") {
-        return PathBuf::from(home).join(".local/share/suite");
-    }
-    PathBuf::from("data")
 }
 
 pub fn default_dist() -> PathBuf {
@@ -131,12 +142,20 @@ pub fn default_dist() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("dist"))
 }
 
-pub fn bind_addr() -> SocketAddr {
+pub fn bind_addr(app: &str) -> SocketAddr {
+    let fallback = suite_core::apps::find(app).map(|spec| spec.port).unwrap_or(8091);
     let port = std::env::var("SUITE_PORT")
         .ok()
         .and_then(|value| value.parse().ok())
-        .unwrap_or(8091);
+        .unwrap_or(fallback);
     SocketAddr::from(([127, 0, 0, 1], port))
+}
+
+async fn host_kind(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let path = suite_core::apps::find(&state.app)
+        .map(|spec| spec.path)
+        .unwrap_or("/");
+    Json(serde_json::json!({ "kind": "app", "id": state.app, "path": path }))
 }
 
 async fn health(State(state): State<Arc<AppState>>) -> Response {

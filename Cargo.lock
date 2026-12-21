@@ -3057,6 +3057,7 @@ dependencies = [
 name = "suite-desktop"
 version = "0.1.0"
 dependencies = [
+ "suite-core",
  "suite-server",
  "tauri",
  "tauri-build",

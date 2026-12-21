@@ -1,3 +1,4 @@
+pub mod apps;
 pub mod license;
 pub mod org;
 pub mod progress;
