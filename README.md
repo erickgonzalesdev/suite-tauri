@@ -1,5 +1,7 @@
 # suite-tauri
 
+This repository has moved. New work belongs in [suite](https://github.com/erickgonzalesdev/suite), under `desktop/`. This repository stays in place.
+
 **Desktop apps** — Rust + Tauri 2 + Svelte 5. The interface is plain shadcn-svelte, preset `buFzo9A`, in Geist type and Geist colors. Radius stays square.
 
 lessorg, Northline, trainer, and grid-synth are separate projects in this repository. Each app opens as its own window, with its own local backend and its own data. There is no suite home page. The window manager starts, focuses, and closes those windows.
